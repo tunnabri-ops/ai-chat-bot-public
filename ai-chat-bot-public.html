@@ -10,6 +10,16 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Noto+Sans+Bengali:wght@400;500;600&display=swap" rel="stylesheet" />
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script>
+      /* Theme before paint (DOT-6): apply the saved choice early so the
+         page never flashes the wrong theme. "system" means follow the OS. */
+      try {
+        var __t = localStorage.getItem("aichatbot.theme");
+        if (__t === "light" || __t === "dark" || __t === "system") {
+          document.documentElement.setAttribute("data-theme", __t);
+        }
+      } catch (e) {}
+    </script>
     <style>
       :root {
         --bg: #f6f2ea;
@@ -34,8 +44,11 @@
         --sans: ui-sans-system, -apple-system, "Segoe UI", "Noto Sans Bengali", "Helvetica Neue", Arial, sans-serif;
         --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
       }
+      /* Theme (DOT-6): "System" follows the OS via the media query below;
+         an explicit Light choice opts out of it, an explicit Dark choice
+         always wins. Keep the two dark blocks in sync. */
       @media (prefers-color-scheme: dark) {
-        :root {
+        :root:not([data-theme="light"]) {
           --bg: #201d19;
           --bg-soft: #26221d;
           --surface: #2b2721;
@@ -55,6 +68,33 @@
           --shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
         }
       }
+      :root[data-theme="dark"] {
+        --bg: #201d19;
+        --bg-soft: #26221d;
+        --surface: #2b2721;
+        --surface-2: #332e27;
+        --ink: #ece5d8;
+        --ink-2: #b8b0a1;
+        --ink-3: #8d8577;
+        --line: #403a31;
+        --line-2: #4d463b;
+        --accent: #d9764e;
+        --accent-hover: #e3855f;
+        --accent-soft: #453026;
+        --accent-ink: #f0a37e;
+        --user-bubble: #38322a;
+        --ok: #6fc48a;
+        --err: #ef8a84;
+        --shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      }
+      /* Theme button shows one icon for the current choice */
+      #themeBtn svg { display: none; }
+      html[data-theme="light"] #themeSun { display: block; }
+      html[data-theme="dark"] #themeMoon { display: block; }
+      html[data-theme="system"] #themeAuto { display: block; }
+      html:not([data-theme]) #themeAuto { display: block; }
+      .theme-row { display: flex; gap: 6px; flex-wrap: wrap; }
+      .theme-row button[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
       * { box-sizing: border-box; }
       html, body { height: 100%; }
       body {
@@ -606,6 +646,11 @@
           </div>
           <div class="spacer"></div>
           <span class="top-note">Public version — anyone with the link can chat here</span>
+          <button class="icon-btn" id="themeBtn" type="button" aria-label="Theme: System" title="Theme: System — tap for Light">
+            <svg id="themeSun" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M19.1 4.9l-1.8 1.8M6.7 17.3l-1.8 1.8"/></svg>
+            <svg id="themeMoon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+            <svg id="themeAuto" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="12.5" rx="2"/><path d="M8.5 20.5h7M12 16.5v4"/></svg>
+          </button>
           <button class="icon-btn" id="exportBtn" type="button" aria-label="Export this chat" title="Export chat (.md / .txt / share)">
             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5M12 15V3"/></svg>
           </button>
@@ -824,6 +869,15 @@
       </header>
       <p class="sub">Keys are kept only in this open page and sent only to their own provider. Reload the page and every key here is cleared.</p>
       <div class="prov">
+        <h3>Theme</h3>
+        <p>Light, Dark, or System (follows your device). Your choice is saved in this browser only.</p>
+        <div class="theme-row">
+          <button class="test-btn" type="button" data-theme-choice="light" aria-pressed="false">☀ Light</button>
+          <button class="test-btn" type="button" data-theme-choice="system" aria-pressed="true">System</button>
+          <button class="test-btn" type="button" data-theme-choice="dark" aria-pressed="false">☾ Dark</button>
+        </div>
+      </div>
+      <div class="prov">
         <h3>Long memory <span class="tag">Stored on this device</span></h3>
         <p>Off by default. If you turn it on, the bot remembers facts you give it — your name, what you like, how you want answers — and uses them in later chats. <strong>Memory is stored only in this browser, on your own device (localStorage). It is never sent to any server of ours — there is none — and it is only included in a chat when you send a message, as part of that message's context to the provider you chose.</strong> Chats themselves still vanish on reload; only these memory facts stay, and only while memory is on.</p>
         <div class="mem-row">
@@ -917,6 +971,45 @@
       var memoryFacts = [];
       var LS_MEM_ON = "aichatbot.memory.enabled";
       var LS_MEM_FACTS = "aichatbot.memory.facts";
+      /* ================= Theme (DOT-6) ================= */
+      var LS_THEME = "aichatbot.theme";
+      var THEME_ORDER = ["system", "light", "dark"];
+      var themeChoice = "system"; // "system" | "light" | "dark"
+      function themeIsDark() {
+        if (themeChoice === "dark") return true;
+        if (themeChoice === "light") return false;
+        try { return window.matchMedia("(prefers-color-scheme: dark)").matches; } catch (e) { return false; }
+      }
+      function themeLabel() {
+        return themeChoice === "system"
+          ? "System (" + (themeIsDark() ? "Dark" : "Light") + ")"
+          : themeChoice === "dark" ? "Dark" : "Light";
+      }
+      function applyTheme(choice, save) {
+        if (THEME_ORDER.indexOf(choice) === -1) choice = "system";
+        themeChoice = choice;
+        document.documentElement.setAttribute("data-theme", choice);
+        if (save) lsSet(LS_THEME, choice);
+        var btn = $("themeBtn");
+        if (btn) {
+          var next = THEME_ORDER[(THEME_ORDER.indexOf(choice) + 1) % THEME_ORDER.length];
+          var nextLabel = next === "system" ? "System" : next === "dark" ? "Dark" : "Light";
+          btn.setAttribute("aria-label", "Theme: " + themeLabel());
+          btn.setAttribute("title", "Theme: " + themeLabel() + " — tap for " + nextLabel);
+        }
+        document.querySelectorAll("[data-theme-choice]").forEach(function (b) {
+          b.setAttribute("aria-pressed", b.getAttribute("data-theme-choice") === choice ? "true" : "false");
+        });
+      }
+      function cycleTheme() {
+        var next = THEME_ORDER[(THEME_ORDER.indexOf(themeChoice) + 1) % THEME_ORDER.length];
+        applyTheme(next, true);
+        toast("Theme: " + themeLabel());
+      }
+      function loadTheme() {
+        var saved = lsGet(LS_THEME);
+        applyTheme(THEME_ORDER.indexOf(saved) === -1 ? "system" : saved, false);
+      }
       function lsGet(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } }
       function lsSet(k, v) { try { window.localStorage.setItem(k, v); } catch (e) {} }
       function lsDel(k) { try { window.localStorage.removeItem(k); } catch (e) {} }
@@ -2840,6 +2933,12 @@
       /* ================= Wire up ================= */
       document.addEventListener("DOMContentLoaded", function () {
         buildSettings();
+        loadTheme();
+        if (window.matchMedia) {
+          window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function () {
+            if (themeChoice === "system") applyTheme("system", false);
+          });
+        }
         loadMemory();
         renderMemory();
         renderPrompts();
@@ -2907,6 +3006,13 @@
           lsDel(LS_MEM_FACTS); lsDel(LS_MEM_ON);
           renderMemory();
           toast("Forgotten — all memory erased from this browser");
+        });
+        $("themeBtn").addEventListener("click", cycleTheme);
+        document.querySelectorAll("[data-theme-choice]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            applyTheme(b.getAttribute("data-theme-choice"), true);
+            toast("Theme: " + themeLabel());
+          });
         });
         $("settingsBtn").addEventListener("click", openSettings);
         $("settingsClose").addEventListener("click", closeSettings);
