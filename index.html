@@ -4,7 +4,15 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
-    <link rel="icon" href="data:," />
+    <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+    <link rel="manifest" href="manifest.json" />
+    <meta name="theme-color" content="#f6f2ea" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#201d19" media="(prefers-color-scheme: dark)" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="AI Chat Bot" />
+    <link rel="apple-touch-icon" href="icons/icon-192.png" />
     <title>AI Chat Bot — Public</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -808,8 +816,11 @@
                 <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.4 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
               </button>
               <input type="file" id="fileInput" accept=".txt,.md,.pdf,text/plain,text/markdown,application/pdf" hidden />
-              <button class="tool-btn" type="button" id="micBtn" aria-label="Voice input" title="Voice input (mic)">
+              <button class="tool-btn" type="button" id="micBtn" aria-label="Voice input" title="Voice input (mic) — speak and it sends">
                 <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 19v3"/></svg>
+              </button>
+              <button class="tool-btn" type="button" id="speakToggle" aria-label="Read replies aloud" title="Read replies aloud — new answers are spoken (off by default)" aria-pressed="false">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
               </button>
               <button class="tool-btn" type="button" id="searchBtn" aria-label="Web search" title="Web search — answers use fresh web results (news, prices, weather)" aria-pressed="false">
                 <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3z"/></svg>
@@ -910,6 +921,14 @@
         <div class="row">
           <button class="test-btn" type="button" data-test="llm7">Test connection</button>
           <span class="test-status" id="test-llm7"></span>
+        </div>
+      </div>
+      <div class="prov">
+        <h3>Install as an app <span class="tag">PWA</span></h3>
+        <p>Install AI Chat Bot on your phone or computer, like an app &mdash; it opens full-screen and the saved page still opens when you are offline. Your chats and keys still vanish on reload, just like on the website.</p>
+        <div class="row">
+          <button class="test-btn" type="button" id="pwaInstallBtn" style="display:none">Install app</button>
+          <span class="test-status" id="pwaInstallStatus">Install is offered by your browser when this page is served over HTTPS &mdash; if no button appears here, use your browser&rsquo;s &ldquo;Add to Home screen&rdquo; / &ldquo;Install&rdquo; menu instead.</span>
         </div>
       </div>
     </aside>
@@ -1595,6 +1614,7 @@
             var say = last ? (last.compare ? (last.compare.filter(function (c) { return !c.error; })[0] || {}).content : (last.error ? last.content : last.content)) : "";
             if (say) speakForCall(say); else if (callActive) startCallListening();
           }
+          maybeSpeakReply(chat);
         }
 
         if (imageMode || forceImage) {
@@ -1844,6 +1864,7 @@
             chat.messages.push({ role: "assistant", error: true, content: "That tool could not run — no provider answered. Tried: " + tried.join(" · ") });
           }
           renderChatList(); renderThread();
+          maybeSpeakReply(chat);
         });
       }
 
@@ -2480,6 +2501,7 @@
             var b = { weather: weather, headlines: headlines, intro: intro || "", newsDiag: newsDiag };
             chat.messages.push({ role: "assistant", content: briefingPlainText(b), briefing: b, via: via });
             renderChatList(); renderThread();
+            maybeSpeakReply(chat);
             $("input").focus();
           };
           var fail = function (tried, pinned) {
@@ -2780,24 +2802,71 @@
         toast("Extension downloaded — unzip, then Load unpacked in chrome://extensions");
       }
 
+      /* ================= Voice note (issue #22) =================
+         Mic: speak → transcribed → sent through the normal send flow
+         (sendCurrent), so a voice message gets a written reply exactly
+         like a typed one. Recognition language is Bangla first ("bn-BD")
+         — this bot's users write in Bangla and English — with a one-time
+         fallback to "en-US" if the browser reports bn-BD as unsupported.
+         Read-aloud: the speaker toggle speaks each NEW assistant reply
+         (off by default); the per-message "Listen" buttons still work too. */
+      var VOICE_LANG_PRIMARY = "bn-BD";
+      var VOICE_LANG_FALLBACK = "en-US";
+      var LS_AUTOSPEAK = "aichatbot.voice.autospeak";
+      var autoSpeak = false;
       var recog = null;
-      function toggleMic() {
+      var recogTriedFallback = false;
+      function startMic(lang) {
         var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
         if (!SR) { toast("Voice input needs Chrome — this browser has no speech recognition"); return; }
-        if (recog) { recog.stop(); return; }
         recog = new SR();
-        recog.lang = $("styleSel").value === "bangla" ? "bn-BD" : (hasBangla($("input").value) ? "bn-BD" : "en-US");
+        recog.lang = lang;
         recog.interimResults = false;
         $("micBtn").classList.add("rec");
-        toast("Listening… speak now (" + (recog.lang === "bn-BD" ? "বাংলা" : "English") + ")");
+        toast("Listening… speak now (" + (lang === "bn-BD" ? "বাংলা" : "English") + ")");
         recog.onresult = function (ev) {
           var t = ev.results[0][0].transcript;
           $("input").value = ($("input").value ? $("input").value + " " : "") + t;
-          autoGrow(); $("input").focus();
+          autoGrow();
+          sendCurrent(); // existing send flow — no duplicated send logic
         };
         recog.onend = function () { recog = null; $("micBtn").classList.remove("rec"); };
-        recog.onerror = function () { recog = null; $("micBtn").classList.remove("rec"); };
+        recog.onerror = function (ev) {
+          recog = null; $("micBtn").classList.remove("rec");
+          if (ev && ev.error === "language-not-supported" && lang === VOICE_LANG_PRIMARY && !recogTriedFallback) {
+            recogTriedFallback = true;
+            toast("বাংলা voice not supported here — trying English");
+            startMic(VOICE_LANG_FALLBACK);
+          } else if (ev && ev.error === "not-allowed") {
+            toast("Microphone blocked — allow mic access in the browser, then try again");
+          }
+        };
         try { recog.start(); } catch (e) { recog = null; $("micBtn").classList.remove("rec"); }
+      }
+      function toggleMic() {
+        if (recog) { recog.stop(); return; }
+        recogTriedFallback = false;
+        startMic(VOICE_LANG_PRIMARY);
+      }
+      function setAutoSpeak(on, quiet) {
+        autoSpeak = on;
+        lsSet(LS_AUTOSPEAK, on ? "1" : "0");
+        var b = $("speakToggle");
+        if (b) { b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false"); }
+        if (!on && "speechSynthesis" in window) window.speechSynthesis.cancel();
+        if (!quiet) toast(on ? "Read aloud on — new replies will be spoken" : "Read aloud off");
+      }
+      /* Speak the latest assistant reply only when read-aloud is on.
+         Call mode has its own speaker (speakForCall), errors and images
+         are never read aloud, and old replies are never re-spoken. */
+      function maybeSpeakReply(chat) {
+        if (!autoSpeak || callActive) return;
+        var last = null;
+        for (var k = chat.messages.length - 1; k >= 0; k--) { if (chat.messages[k].role === "assistant") { last = chat.messages[k]; break; } }
+        if (!last || last.error || last.image) return;
+        var say = last.compare ? (last.compare.filter(function (c) { return !c.error; })[0] || {}).content : last.content;
+        if (!say) return;
+        speak(String(say).replace(/```[\s\S]*?```/g, " code block ").replace(/[#*_>`-]/g, " "));
       }
 
       /* ================= Documents ================= */
@@ -3020,6 +3089,8 @@
         $("menuBtn").addEventListener("click", function () { $("sidebar").classList.add("show"); $("sideScrim").classList.add("show"); });
         $("sideScrim").addEventListener("click", closeSidebarMobile);
         $("micBtn").addEventListener("click", toggleMic);
+        $("speakToggle").addEventListener("click", function () { setAutoSpeak(!autoSpeak); });
+        setAutoSpeak(lsGet(LS_AUTOSPEAK) === "1", true);
         $("imgBtn").addEventListener("click", function () { setImageMode(!imageMode); $("input").focus(); });
         $("attachBtn").addEventListener("click", function () { $("fileInput").click(); });
         $("fileInput").addEventListener("change", function () { handleFile(this.files && this.files[0]); });
@@ -3044,6 +3115,46 @@
         document.addEventListener("keydown", function (e) { if (e.key === "Escape") { closeSettings(); closeSidebarMobile(); } });
         updateProviderHint();
       });
+    </script>
+    <script>
+      /* PWA (issue #21): register the service worker and wire the
+         Settings "Install app" button to the browser install prompt.
+         Kept separate from the chat code above; it touches no provider,
+         key, or chat logic. */
+      (function () {
+        if ("serviceWorker" in navigator) {
+          window.addEventListener("load", function () {
+            navigator.serviceWorker.register("sw.js").catch(function (err) {
+              console.warn("Service worker registration failed:", err);
+            });
+          });
+        }
+        var installBtn = document.getElementById("pwaInstallBtn");
+        var installStatus = document.getElementById("pwaInstallStatus");
+        var deferredPrompt = null;
+        function showInstalled() {
+          if (installBtn) installBtn.style.display = "none";
+          if (installStatus) installStatus.textContent = "Installed \u2014 open it from your home screen or app list.";
+        }
+        if (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) showInstalled();
+        window.addEventListener("beforeinstallprompt", function (e) {
+          e.preventDefault();
+          deferredPrompt = e;
+          if (installBtn) installBtn.style.display = "";
+          if (installStatus) installStatus.textContent = "Ready to install on this device.";
+        });
+        if (installBtn) {
+          installBtn.addEventListener("click", function () {
+            if (!deferredPrompt) return;
+            deferredPrompt.prompt();
+            deferredPrompt.userChoice.then(function (choice) {
+              if (choice && choice.outcome === "accepted") showInstalled();
+              deferredPrompt = null;
+            }).catch(function () { deferredPrompt = null; });
+          });
+        }
+        window.addEventListener("appinstalled", function () { deferredPrompt = null; showInstalled(); });
+      })();
     </script>
   </body>
 </html>
