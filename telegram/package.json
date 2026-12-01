@@ -1,0 +1,1 @@
+{"description":"Telegram bot for AI Chat Bot (tunnabri-ops/ai-chat-bot-public) as a Cloudflare Worker. No build step; deploy with wrangler.","name":"ai-chat-bot-telegram","private":true,"type":"module"}

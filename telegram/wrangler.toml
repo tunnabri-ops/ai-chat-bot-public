@@ -1,0 +1,35 @@
+# AI Chat Bot — Telegram bot (Cloudflare Worker)
+# Repo: tunnabri-ops/ai-chat-bot-public  (GitHub issue #19: "Telegram bot version")
+#
+# Deploy:  npx wrangler deploy
+# NEVER put a real token or API key in this file.
+# Secrets are set with `npx wrangler secret put <NAME>` (see README-TELEGRAM.md).
+
+name = "ai-chat-bot-telegram"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+# Which provider answers. One of: groq, openrouter, gemini, mistral, llm7,
+# gateway, auto. Default "gateway" = the free keyless gateway, so the bot
+# works with no API key at all. Same provider ids, endpoints and default
+# models as the website (index.html, PROVIDERS table).
+PROVIDER = "gateway"
+
+# Optional overrides for the pinned PROVIDER (ignored in auto mode):
+# PROVIDER_MODEL = "llama-3.3-70b-versatile"
+# PROVIDER_URL = "https://api.groq.com/openai/v1/chat/completions"
+
+# Optional system prompt sent with every chat (default on the site:
+# "Reply clearly and helpfully.").
+# SYSTEM_PROMPT = "Reply clearly and helpfully."
+
+# Secrets (set with `wrangler secret put`, never in this file):
+#   TELEGRAM_BOT_TOKEN  — bot token from @BotFather (required)
+#   PROVIDER_API_KEY    — API key for the pinned keyed provider (groq /
+#                         openrouter / gemini / mistral); not needed for
+#                         llm7 or gateway
+#   WEBHOOK_SECRET      — optional; must match the secret_token passed to
+#                         Telegram setWebhook
+# Per-provider keys for PROVIDER=auto (optional):
+#   KEY_GROQ, KEY_OPENROUTER, KEY_GEMINI, KEY_MISTRAL
